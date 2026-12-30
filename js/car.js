@@ -27,14 +27,17 @@ const flameMaterial = () => new THREE.ShaderMaterial({ transparent: true, depthW
     gl_FragColor=vec4((vec3(1.,.97,.92)*core*5.*beat*(1.-a*.85)+rim*edge*2.4)*(1.-smoothstep(.7,1.,a))*smoothstep(0.,.25,k),1.); }` });
 const flameGeo = () => mergeGeometries([0, Math.PI / 2].map((r) => new THREE.PlaneGeometry(0.34, 1.5, 6, 12).translate(0, 0.75, 0).rotateX(-Math.PI / 2).rotateZ(r))); // two crossed sheets, tip pointing back
 
+// maker's badges that are pictures (webp inside the car file)
+const decal = (id, src) => shared[id] ||= pbr('trim', { color: 0xffffff, roughness: 0.3, map: Object.assign(new THREE.TextureLoader().load(src), { colorSpace: THREE.SRGBColorSpace, flipY: false, anisotropy: 4 }), alphaTest: 0.4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+
 export function makeCarMesh(color, variant = 'corolla') {
   if (!shared.glass) Object.assign(shared, {
     glass: pbr('glass', { color: 0x141c22, side: THREE.DoubleSide }), gloss: pbr('trim', { color: 0x0b0c0e, roughness: 0.2, side: THREE.DoubleSide }), soft: pbr('cloth', { color: 0x1d1f21 }), dark: pbr('alloy', { color: 0x26282b, metalness: 0.8, roughness: 0.34, side: THREE.DoubleSide }), lens: pbr('glass', { color: 0x1a1e22, roughness: 0.08 }), clear: pbr('glass', { color: 0xb9c2c8, roughness: 0.1, metalness: 0.4 }), red: pbr('glass', { color: 0x3a0508, roughness: 0.1 }), amber: pbr('lamp', { color: 0xe07a10 }), trim: pbr('trim', { color: 0x0c0d0f, side: THREE.DoubleSide }), carbon: pbr('carbon', { color: 0x17191c }), leather: pbr('leather', { color: 0x2a2523 }), chrome: pbr('chrome', { color: 0xdfe3e6 }),
     stripe: carPaint({ color: 0xf3f1ea, metalness: 0.1 }), drl: pbr('lamp', { color: 0xffffff, emissive: 0xf2f7ff, emissiveIntensity: 3.2 }), head: pbr('lamp', { color: 0xffffff, emissive: 0xfff6e4, emissiveIntensity: 7 }), reverse: pbr('lamp', { color: 0xe8e8e8 }), reflector: pbr('lamp', { color: 0x8c0a10 }),
-    rubber: pbr('rubber', { color: 0x141415 }), alloy: pbr('alloy', { color: 0xc3c8cd, side: THREE.DoubleSide }), disc: pbr('brakeDisc', { color: 0x9a9d9f }), caliper: pbr('paint', { color: 0xf2b705, metalness: 0.2 }), wheels: {},
+    rubber: pbr('rubber', { color: 0x141415 }), alloy: pbr('alloy', { color: 0xc3c8cd, side: THREE.DoubleSide }), disc: pbr('brakeDisc', { color: 0x9a9d9f }), badge: pbr('chrome', { color: 0xf0f2f4, metalness: 0.55, roughness: 0.22, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), badgeDark: pbr('trim', { color: 0x0b0c0e, roughness: 0.2, side: THREE.DoubleSide }), badgeRed: pbr('trim', { color: 0xb00c18, roughness: 0.25, side: THREE.DoubleSide }), caliper: pbr('paint', { color: 0xf2b705, metalness: 0.2 }), wheels: {},
   });
   const M = model(variant), g = new THREE.Group(), body = new THREE.Group(), tail = pbr('lamp', { color: 0x7a0509, emissive: 0xff0018, emissiveIntensity: 0.42 }), paint = carPaint({ color }); g.add(body);
-  for (const [k, geo] of Object.entries(M.geo)) { const m = new THREE.Mesh(geo, k === 'paint' ? paint : k === 'tail' ? tail : shared[k]); m.name = k; body.add(m); }
+  for (const [k, geo] of Object.entries(M.geo)) { const m = new THREE.Mesh(geo, k === 'paint' ? paint : k === 'tail' ? tail : M.decals?.[k] ? decal(variant + k, M.decals[k]) : shared[k.replace(/^badge\d/, 'badge')]); m.name = k; body.add(m); }
   const W = (shared.wheels[M.wheel[0]] ||= wheel(M.wheel[0])), wheels = [];
   for (const [x, z] of [[-1, AXLE], [1, AXLE], [-1, -AXLE], [1, -AXLE]]) {
     const piv = new THREE.Group(), spin = new THREE.Group(); const r = z > 0 ? M.rf ?? M.r : M.r; piv.position.set(x * M.track, R * r, z); piv.scale.setScalar(r); piv.add(spin); g.add(piv); spin.scale.x = 1; const face = new THREE.Group(); if (x < 0) face.rotation.y = Math.PI; spin.add(face);

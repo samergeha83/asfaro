@@ -1,4 +1,4 @@
-// The garage: every car in the shop, its points and how it drives. Names and points are Samer's list; the shapes are our own.
+// The garage: every car in the shop, its points and how it drives. Names and points are our list; the shapes are our own.
 // spec: accel m/s2, vmax m/s, brake m/s2, lat = cornering grip m/s2, grip = how quickly a slide stops
 const spec = (accel, vmax, lat, brake = 30, grip = 8) => ({ accel, vmax, brake, lat, grip });
 // The five basic colours. Every car can have any of them, free of charge.

@@ -7,7 +7,7 @@ export class Career {
     try { const p = JSON.parse(store.get('player', 'null')); if (p && typeof p.name === 'string' && Number.isFinite(p.points)) this.p = this.clean(p); } catch { /* unreadable save: sign up again */ } }
   clean(p) { // a save from an older version, or one that was damaged, must not break the game
     const cars = CARS.map((c) => c.id).filter((id) => id === 'starter' || p.cars?.includes(id)), ch = p.challenge;
-    const ok = ch && Array.isArray(ch.order) && ch.order.length === this.cities.length && this.cities.every((c) => ch.order.includes(c)) && ch.stage >= 0 && ch.stage < ch.order.length;
+    const ok = ch && Array.isArray(ch.order) && ch.order.length > 0 && new Set(ch.order).size === ch.order.length && ch.order.every((c) => this.cities.includes(c)) && ch.stage >= 0 && ch.stage < ch.order.length;
     return { name: p.name.slice(0, 14) || 'Player', points: Math.max(0, Math.round(p.points)), cars, car: cars.includes(p.car) ? p.car : 'starter', paint: Object.fromEntries(CARS.filter((c) => cars.includes(c.id) && COLORS.some((k) => k.id === p.paint?.[c.id])).map((c) => [c.id, p.paint[c.id]])), best: p.best && typeof p.best === 'object' ? p.best : {}, races: p.races | 0, wins: p.wins | 0, tours: p.tours | 0, challenge: ok ? { order: ch.order, stage: ch.stage, grid: Math.min(8, Math.max(1, ch.grid | 0 || 8)), tries: ch.tries | 0 } : null };
   }
   save() { this.store.set('player', JSON.stringify(this.p)); }

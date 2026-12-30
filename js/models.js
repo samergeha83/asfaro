@@ -1,7 +1,8 @@
-// The ten cars. Each one follows the proportions of the car in the reference photos; every shape is drawn here in code, without any maker's logo.
+// The cars. Each one follows the proportions of the car in the reference photos; every shape is drawn here in code, without any maker's logo.
 // z runs from tail (-2.27) to nose (2.27), y is the height above the road, x is the half width. up = metres the body sits higher.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { isImported, importedCar, importedWheel } from './import3d.js';
 import { curve, mixPt, skin, range, poly, round, spline, circle, ribbon, View } from './kit.js';
 export const AXLE = 1.36, R = 0.345;
 const T = (s) => s.trim().split(/\s+/).map((p) => p.split(',').map(Number)); // "z,value z,value" table or outline
@@ -10,8 +11,8 @@ const N = 2.27;
 // Body curves: deck = centre line, sh = shoulder, wid = half width, sill = lower edge, H = roof line, cw = cabin half width.
 // ws, rs = where the windscreen and the rear window start and end; roof = material of the roof
 const BODY = {
-  city: { deck: '-2.27,.92 -2,1 .3,.98 .95,1 1.5,.95 1.95,.84 2.18,.74 2.27,.62', sh: '-2.27,.9 -2,.98 -1.36,.99 0,.94 1.32,.95 1.9,.83 2.18,.7 2.27,.6', wid: '-2.27,.78 -2.05,.88 -1.36,.95 0,.9 1.36,.95 1.9,.87 2.15,.77 2.27,.66', sill: '-2.27,.4 -1.95,.28 -1.7,.22 1.9,.21 2.27,.27',
-    H: '-2.24,.96 -2.05,1.24 -1.7,1.44 -.6,1.53 .05,1.5 .45,1.35 1.25,.98', cw: '-2.24,.62 -1.8,.72 -.2,.77 .4,.76 .9,.71 1.25,.62', ws: 0.36, rs: [-2.2, -1.8], roof: 'paint', wheel: ['multi', 'alloy'] },
+  corolla: { deck: '-2.27,.98 -2.15,1.045 -1.7,1.03 .3,.97 .95,.97 1.5,.91 1.95,.81 2.18,.71 2.27,.6', sh: '-2.27,.92 -2.12,1 -1.36,.97 0,.92 1.32,.92 1.9,.79 2.18,.67 2.27,.57', wid: '-2.27,.76 -2.05,.87 -1.36,.945 0,.9 1.36,.945 1.9,.87 2.15,.76 2.27,.62', sill: '-2.27,.34 -1.95,.26 -1.7,.2 1.9,.19 2.27,.24',
+    H: '-1.86,1.04 -1.45,1.2 -1,1.345 -.4,1.42 .1,1.4 .45,1.28 1.22,.95', cw: '-1.86,.6 -1.2,.72 -.2,.77 .4,.76 .9,.71 1.22,.62', ws: 0.3, rs: [-1.74, -1.02], roof: 'paint', wheel: ['fork', 'dark'] },
   bmw: { deck: '-2.27,.87 -2.17,.97 -1.6,.97 .3,.92 .95,.93 1.5,.87 1.95,.79 2.18,.72 2.27,.63', sh: '-2.27,.85 -2.12,.94 -1.36,.95 -.4,.895 .6,.885 1.36,.88 1.9,.78 2.15,.69 2.27,.59', wid: '-2.27,.78 -2.1,.88 -1.36,.985 -.6,.905 .4,.89 1.36,.965 1.85,.92 2.1,.83 2.27,.7', sill: '-2.27,.3 -2,.22 -1.7,.17 1.9,.16 2.27,.2',
     H: '-1.98,.96 -1.3,1.21 -.75,1.325 -.25,1.35 .1,1.325 .42,1.21 1.12,.91', cw: '-1.98,.55 -1.2,.66 -.3,.735 .4,.735 .8,.7 1.12,.63', ws: 0.34, rs: [-1.9, -1.0], roof: 'gloss', pillar: 'paint', wheel: ['multi', 'dark'] },
   mercedes: { deck: '-2.27,.74 -2.15,.86 -1.7,.93 -.9,.93 .4,.89 1,.88 1.5,.84 1.95,.76 2.18,.67 2.27,.58', sh: '-2.27,.72 -2.1,.85 -1.36,.95 -.5,.875 .6,.865 1.36,.875 1.85,.78 2.12,.66 2.27,.56', wid: '-2.27,.74 -2.1,.86 -1.36,.99 -.5,.895 .4,.885 1.36,.96 1.85,.92 2.1,.83 2.27,.7', sill: '-2.27,.3 -2,.22 -1.7,.17 1.9,.16 2.27,.2',
@@ -30,8 +31,12 @@ const BODY = {
     H: '-2.24,1.15 -2.16,1.5 -2.02,1.72 -1,1.8 .1,1.79 .36,1.7 1.02,1.2', cw: '-2.24,.76 -1.9,.8 -.2,.81 .4,.8 1.02,.74', ws: 0.34, rs: [-2.21, -2.05], roof: 'stripe', tall: true, up: 0.26, r: 1.2, wheel: ['five', 'dark'] },
   ram: { deck: '-2.27,1.16 -2.2,1.19 -.95,1.19 .3,1.19 .95,1.26 1.6,1.25 2.05,1.2 2.2,1.12 2.27,1.04', sh: '-2.27,1.17 -2.2,1.2 -.95,1.2 .1,1.17 1.32,1.2 2.02,1.14 2.2,1.07 2.27,1', wid: '-2.27,.88 -2.15,.92 -1.36,.975 -.4,.92 .4,.92 1.36,.98 2,.96 2.2,.92 2.27,.88', sill: '-2.27,.58 -1.95,.52 1.9,.5 2.27,.6', edge: [0.985, 0.9, 0.55, 0.65], flat: 0.985,
     H: '-1.08,1.2 -1.02,1.6 -.88,1.8 -.3,1.875 .25,1.86 .52,1.74 1.16,1.24', cw: '-1.08,.78 -.8,.8 .1,.82 .5,.81 1.16,.74', ws: 0.46, rs: [-1.05, -0.92], roof: 'paint', tall: true, up: 0.3, r: 1.2, bed: true, wheel: ['five', 'dark'] },
+  defender: { deck: '-2.27,1.2 -2.15,1.225 .3,1.215 .95,1.25 1.6,1.245 2.08,1.205 2.22,1.13 2.27,1.05', sh: '-2.27,1.18 -2.15,1.205 .3,1.195 .95,1.215 1.6,1.205 2.05,1.16 2.22,1.09 2.27,1.02', wid: '-2.27,.87 -2.15,.915 -1.36,.95 0,.915 1.36,.95 2,.925 2.2,.88 2.27,.83', sill: '-2.27,.6 -1.95,.5 1.9,.5 2.27,.6', edge: [0.99, 0.94, 0.6, 0.75], flat: 0.99,
+    H: '-2.255,1.2 -2.23,1.55 -2.16,1.83 -1.95,1.875 -1,1.895 .1,1.88 .36,1.8 .98,1.25', cw: '-2.255,.8 -1.9,.82 .3,.82 .98,.77', ws: 0.36, rs: [-2.235, -2.14], roof: 'gloss', tall: true, up: 0.26, r: 1.22, wheel: ['twin', 'dark'] },
+  svr: { deck: '-2.27,1.02 -2.15,1.11 .3,1.08 .95,1.11 1.6,1.085 2.05,1.02 2.2,.93 2.27,.84', sh: '-2.27,1 -2.15,1.09 .3,1.065 .95,1.085 1.6,1.055 2.02,.985 2.2,.89 2.27,.8', wid: '-2.27,.82 -2.13,.915 -1.36,.985 0,.925 1.36,.975 1.95,.94 2.17,.86 2.27,.75', sill: '-2.27,.42 -1.95,.33 1.9,.3 2.27,.36', edge: [0.985, 0.91, 0.56, 0.72], flat: 0.985,
+    H: '-2.2,1.08 -2.02,1.36 -1.82,1.55 -1.1,1.635 -.3,1.665 .02,1.65 .3,1.56 1.1,1.11', cw: '-2.2,.68 -1.8,.76 -.4,.8 .4,.79 1.1,.71', ws: 0.26, rs: [-2.13, -1.86], roof: 'gloss', tall: true, up: 0.17, r: 1.17, wheel: ['fork', 'dark'] },
 };
-export const lift = (id) => BODY[id].up || (id === 'city' ? 0.12 : 0); // how much higher the driver sits
+export const lift = (id) => BODY[id]?.up || (id === 'corolla' ? 0.08 : 0); // how much higher the driver sits
 
 function build(id) {
   const B = BODY[id], U = B.up || 0, r = B.r || 1, WY = R * r, ARCH = 0.405 * r, bins = {};
@@ -77,10 +82,16 @@ function build(id) {
 
   // ---- what makes each car look like itself
   ({
-    city() {
-      window('-1.62,1.06 -1.5,1.36 -.5,1.43 .08,1.4 .72,1.06'); line('gloss', 'cab', '-.34,1.04 -.34,1.45', 0.05, 0.011, false); doors([-1.1, 0.76, 0.98], [-0.3, 0.28, 0.98], [0.75, 0.3, 0.98]); handle(-0.18, 0.86); handle(-0.98, 0.86); mirrorAt(0.62, 1.1, 'paint', 0.97);
-      mid('trim', 'front', '.36,.3 .42,.5'); bars('carbon', 'front', 0.36, 0.34, 0.47, 4); lay('trim', 'front', '.47,.31 .6,.32 .6,.45 .5,.45'); lamps('.4,.62 .74,.7 .8,.79 .44,.69', [[0.52, 0.67], [0.62, 0.7], [0.72, 0.73]], '.42,.635 .74,.71 .79,.77'); splitter(0.8, 0.24, 1.94);
-      lay('red', 'rear', '.5,.78 .76,.78 .74,.9 .56,.88'); line('tail', 'rear', '.52,.83 .74,.83', 0.03, 0.012, false); mid('trim', 'rear', '.6,.42 .62,.52'); plate(0.66); exhaust(0.42, 0.36, 0.045); put('paint', foil(0.3, 0.04, 1.25), 0, H(-1.9) - 0.01, -1.93); out.lamp = [0.62, 0.7, 2.18]; out.tail = [0.64, 0.84]; out.pipe = [0.42, 0.36];
+    corolla() { // sedan, 2026 sport trim
+      window('-1.4,1.075 -1.16,1.2 -.86,1.285 -.4,1.34 .06,1.315 .36,1.2 .84,1.0'); line('gloss', 'cab', '-.3,1 -.34,1.37', 0.05, 0.011, false); line('gloss', 'cab', '-1.0,1.02 -1.03,1.26', 0.022, 0.011, false); doors([-1.06, 0.62, 1.0, 0.03, 0.02], [-0.28, 0.27, 0.98], [0.74, 0.28, 0.97, 0.04, 0]); handle(-0.12, 0.86, 'paint'); handle(-0.9, 0.89, 'paint'); mirrorAt(0.62, 1.05, 'paint', 0.97);
+      line('trim', 'side', '-1.5,.83 -.6,.78 .6,.76 1.1,.76', 0.008, 0.003); both((s) => box('gloss', 0.07, 0.06, 1.86, s * 0.885, 0.2, 0)); line('trim', 'top', '1.05,.34 1.6,.3 2.05,.22', 0.009, 0.003);
+      // wide black mouth with a mesh, slim lamps that run into the wings, upright corner vents
+      mid('trim', 'front', '.64,.23 .67,.31 .5,.52 .44,.545', 0.006, 0.05); bars('gloss', 'front', (y) => 0.64 - Math.max(0, y - 0.31) * 0.78, 0.27, 0.51, 7, 0.011, 0.013); mid('gloss', 'front', '.4,.62 .42,.65'); lay('gloss', 'front', '.7,.29 .75,.31 .765,.5 .69,.44', 0.006, 0.02);
+      lamps('.4,.635 .6,.615 .78,.66 .84,.75 .74,.725 .46,.675', [[0.53, 0.65], [0.65, 0.662], [0.75, 0.695]], '.44,.632 .62,.622 .77,.67 .81,.72'); splitter(0.82, 0.2, 1.95);
+      // slim wrap-round tail lamps joined by a dark strip, boot lip, black lower bumper
+      mid('gloss', 'rear', '.46,.845 .46,.875', 0.006, 0.005); lay('red', 'rear', '.42,.83 .7,.8 .78,.84 .79,.92 .66,.905 .44,.89', 0.007, 0.02); line('tail', 'rear', '.45,.872 .66,.886 .765,.9', 0.02, 0.014); line('tail', 'rear', '.76,.86 .7,.822 .6,.828', 0.014, 0.014); plate(0.7);
+      mid('gloss', 'rear', '.62,.375 .66,.42 .54,.515', 0.007, 0.03); box('gloss', 1.3, 0.07, 0.12, 0, 0.335, -2.23); line('red', 'rear', '.6,.565 .7,.575', 0.022, 0.008, false); exhaust(0.5, 0.35, 0.042, 'chrome', 1.5); put('paint', foil(0.11, 0.024, 1.3).rotateX(-0.12), 0, 1.052, -2.15);
+      out.lamp = [0.65, 0.665, 2.12]; out.tail = [0.66, 0.87]; out.pipe = [0.5, 0.35];
     },
     bmw() {
       window('-1.36,.985 -1.12,1.13 -.6,1.225 -.05,1.235 .2,1.19 .74,.97'); line('gloss', 'cab', '-.62,.96 -.66,1.25', 0.035, 0.011, false); doors([-0.66, 0.36, 0.95, 0.02, 0.02], [0.72, 0.28, 0.93, 0.05, 0]); handle(-0.42, 0.8, 'paint'); mirrorAt(0.56, 1.03, 'gloss');
@@ -169,6 +180,32 @@ function build(id) {
       box('trim', 1.36, 0.05, 1.9, 0, 1.885, -0.85); for (let i = 0; i < 7; i++) box('gloss', 1.3, 0.03, 0.09, 0, 1.92, -1.68 + i * 0.28); both((s) => { box('trim', 0.05, 0.1, 1.96, s * 0.69, 1.9, -0.85); for (const z of [-1.6, -0.85, -0.1]) box('trim', 0.04, 0.12, 0.08, s * 0.66, 1.82, z); }); box('trim', 1.36, 0.1, 0.05, 0, 1.9, 0.12, 0.3); box('trim', 0.95, 0.07, 0.36, 0.05, 1.965, -1.0);
       lay('red', 'rear', '.7,.92 .82,.92 .82,1.14 .7,1.14', 0.007, 0.02); both((s) => box('tail', 0.05, 0.18, 0.02, s * 0.77, 1.03, -N - 0.015)); box('trim', 1.75, 0.2, 0.2, 0, 0.64, -2.32); plate(0.86); both((s) => box('reflector', 0.16, 0.035, 0.02, s * 0.66, 0.66, -2.425)); put('rubber', new THREE.TorusGeometry(0.28, 0.11, 12, 28), 0.3, 1.24, -2.4); put('dark', new THREE.CylinderGeometry(0.2, 0.2, 0.08, 18).rotateX(Math.PI / 2), 0.3, 1.24, -2.42); exhaust(0.6, 0.5, 0.035, 'dark'); out.lamp = [0.65, 0.95, 2.3]; out.tail = [0.77, 1.03]; out.pipe = [0.6, 0.5];
     },
+    defender() { // 2026: a square body, upright tail with the spare wheel, and two-block lamps
+      window('-.3,1.29 -.3,1.72 .22,1.71 .72,1.29'); window('-1.2,1.29 -1.2,1.73 -.4,1.73 -.4,1.29'); window('-2.06,1.31 -2.04,1.71 -1.62,1.73 -1.62,1.31'); lay('paint', 'cab', '-1.57,1.25 -1.57,1.77 -1.25,1.77 -1.25,1.25', 0.013, 0.02);
+      doors([-1.22, 0.96, 1.23], [-0.35, 0.56, 1.22], [0.78, 0.55, 1.2]); handle(-0.18, 1.1, 'paint'); handle(-1.04, 1.1, 'paint'); mirrorAt(0.8, 1.4, 'gloss', 1.02); line('trim', 'side', '-.9,.74 0,.73 .85,.74', 0.012, 0.003, false);
+      both((s) => { for (const a of [-AXLE, AXLE]) { const o = ARCH + 0.045, q = [[-o - 0.03, 0.62], [-o + 0.02, WY + o * 0.72], [-o * 0.62, WY + o], [o * 0.62, WY + o], [o - 0.02, WY + o * 0.72], [o + 0.03, 0.62]], b = q.map(([x, y]) => [x * 0.86, WY + (y - WY) * (y > 0.7 ? 0.86 : 1)]).reverse(); put('trim', poly([...q, ...b], 0.05, 0.012).rotateY(-Math.PI / 2), s > 0 ? 0.985 : -0.935, 0, a); } box('trim', 0.12, 0.07, 1.6, s * 0.93, 0.5, 0); });
+      lay('gloss', 'side', '.98,1.0 1.3,1.02 1.3,1.09 .98,1.09', 0.006, 0.015); for (const x of [0.38, 0.62]) lay('gloss', 'top', [[1.02, x - 0.1], [1.42, x - 0.09], [1.42, x + 0.07], [1.02, x + 0.08]], 0.008, 0.02); line('trim', 'top', '1.05,.24 1.6,.23 2.1,.2', 0.01, 0.003); mid('gloss', 'top', '2.02,.44 2.13,.42', 0.006, 0.01);
+      // slim grille, lamp blocks with a round eye and two small squares
+      mid('gloss', 'front', '.5,.93 .5,1.06', 0.007, 0.02); bars('dark', 'front', 0.44, 0.965, 1.025, 2, 0.022, 0.014); lay('gloss', 'front', '.54,.87 .84,.88 .84,1.08 .54,1.09', 0.007, 0.03);
+      both((s) => { put('chrome', new THREE.CylinderGeometry(0.083, 0.083, 0.03, 26).rotateX(Math.PI / 2), s * 0.655, 0.985, 2.262); put('clear', new THREE.SphereGeometry(0.075, 20, 10, 0, 6.3, 0, 1.2).rotateX(Math.PI / 2).scale(1, 1, 0.3), s * 0.655, 0.985, 2.262); put('drl', new THREE.TorusGeometry(0.076, 0.009, 6, 28), s * 0.655, 0.985, 2.279); put('head', new THREE.SphereGeometry(0.03, 12, 8), s * 0.655, 0.985, 2.28); for (const y of [0.94, 1.03]) box('drl', 0.045, 0.045, 0.02, s * 0.785, y, 2.24); });
+      box('gloss', 1.74, 0.16, 0.2, 0, 0.76, 2.27); box('trim', 1.8, 0.16, 0.2, 0, 0.61, 2.27); box('alloy', 0.94, 0.13, 0.06, 0, 0.55, 2.37, 0.45); both((s) => { box('trim', 0.3, 0.3, 0.3, s * 0.82, 0.68, 2.17, 0, s * 0.5); box('soft', 0.07, 0.06, 0.05, s * 0.36, 0.63, 2.385); box('clear', 0.13, 0.04, 0.02, s * 0.66, 0.74, 2.375); }); box('trim', 1.1, 0.06, 0.02, 0, 0.76, 2.375);
+      // upright tail
+      box('gloss', 1.5, 0.05, 0.16, 0, 1.87, -2.17); both((s) => { box('gloss', 0.16, 0.34, 0.03, s * 0.76, 1.03, -N - 0.004); for (const y of [0.94, 1.11]) { box('red', 0.09, 0.09, 0.02, s * 0.76, y, -N - 0.024); box('tail', 0.05, 0.05, 0.02, s * 0.76, y, -N - 0.03); } box('amber', 0.05, 0.035, 0.02, s * 0.76, 1.025, -N - 0.024); box('reflector', 0.14, 0.035, 0.02, s * 0.7, 0.62, -2.43); });
+      put('rubber', new THREE.TorusGeometry(0.3, 0.105, 12, 30), 0.06, 1.17, -2.41); put('dark', new THREE.CylinderGeometry(0.225, 0.225, 0.09, 24).rotateX(Math.PI / 2), 0.06, 1.17, -2.43); put('gloss', new THREE.CylinderGeometry(0.08, 0.08, 0.11, 18).rotateX(Math.PI / 2), 0.06, 1.17, -2.44); box('trim', 1.76, 0.24, 0.2, 0, 0.66, -2.32); box('alloy', 0.8, 0.07, 0.1, 0, 0.55, -2.38, -0.4); box('stripe', 0.4, 0.095, 0.012, -0.5, 0.8, -2.29); exhaust(0.66, 0.5, 0.036, 'dark', 1.5);
+      both((s) => { box('gloss', 0.04, 0.05, 1.9, s * 0.72, 1.92, -0.85); for (const z of [-1.7, -0.85, 0]) box('gloss', 0.04, 0.07, 0.09, s * 0.72, 1.885, z); }); // roof rails
+      out.lamp = [0.655, 0.985, 2.3]; out.tail = [0.76, 1.03]; out.pipe = [0.66, 0.5]; out.track = 0.86;
+    },
+    svr() { // tall sports estate: floating roof, vented bonnet, four pipes
+      window('-.34,1.17 -.34,1.52 .12,1.5 .34,1.41 .78,1.17'); window('-1.22,1.18 -1.22,1.5 -.44,1.525 -.44,1.17'); window('-1.92,1.24 -1.74,1.42 -1.32,1.49 -1.32,1.19'); doors([-1.24, 0.92, 1.12], [-0.39, 0.42, 1.1], [0.78, 0.4, 1.08, 0.03, 0]); handle(-0.22, 0.98, 'paint'); handle(-1.08, 1.0, 'paint'); mirrorAt(0.72, 1.24, 'gloss', 1.0);
+      line('trim', 'side', '-1.7,1.0 -.6,.965 .6,.95 1.2,.95', 0.01, 0.003); lay('gloss', 'side', '.84,.7 .9,.68 1.0,.86 .93,.9', 0.007, 0.015); line('gloss', 'side', '-.85,.52 0,.49 .85,.5', 0.05, 0.005); both((s) => { box('gloss', 0.12, 0.08, 1.7, s * 0.93, 0.34, 0); for (const a of [-AXLE, AXLE]) put('gloss', new THREE.TorusGeometry(ARCH + 0.02, 0.026, 6, 30, Math.PI).rotateY(Math.PI / 2).scale(0.7, 1, 1), s * 0.965, WY, a); });
+      for (const x of [0.3]) { lay('gloss', 'top', [[1.15, x - 0.1], [1.62, x - 0.075], [1.62, x + 0.075], [1.15, x + 0.1]], 0.008, 0.03); for (const z of [1.25, 1.36, 1.47]) line('dark', 'top', [[z, x - 0.07], [z, x + 0.07]], 0.02, 0.014, false); } line('trim', 'top', '1.05,.56 1.6,.53 2.05,.44', 0.012, 0.003);
+      // mesh grille, narrow lamps, very large side intakes
+      mid('gloss', 'front', '.47,.71 .54,.86 .52,.885', 0.007, 0.03); for (let j = 0; j < 4; j++) for (let i = -7; i <= 7; i++) { const x = (i + (j % 2) / 2) * 0.064; if (Math.abs(x) < 0.47) put('dark', V.front.lay(circle(x, 0.738 + j * 0.038, 0.02, 6, 1.2), 0.014)); }
+      lamps('.55,.76 .72,.74 .83,.8 .86,.9 .74,.905 .57,.885', [[0.64, 0.82], [0.75, 0.835]], '.57,.87 .72,.888 .84,.88', '.72,.758 .8,.8 .84,.86'); mid('gloss', 'front', '.4,.42 .44,.6', 0.007, 0.03); bars('dark', 'front', 0.38, 0.46, 0.57, 4, 0.014, 0.014); lay('gloss', 'front', '.5,.41 .8,.42 .84,.66 .66,.655 .52,.55', 0.007, 0.03); for (const y of [0.48, 0.54, 0.6]) line('dark', 'front', [[0.56, y], [0.8, y]], 0.014, 0.014, false); line('paint', 'front', '.47,.4 .485,.62', 0.03, 0.012, false); splitter(0.86, 0.33, 1.95, 0.32);
+      // tail: slim lamps, black strip, lower black bumper with four pipes
+      lay('gloss', 'rear', '.5,.86 .84,.88 .86,1.03 .74,1.05 .5,1.02', 0.006, 0.02); line('red', 'rear', '.53,.995 .74,1.015 .83,.99 .82,.92 .7,.9', 0.03, 0.012); line('tail', 'rear', '.54,.995 .74,1.012 .82,.985', 0.014, 0.017); mid('gloss', 'rear', '.5,.945 .5,1.0', 0.006, 0.005); plate(0.8); mid('gloss', 'rear', '.7,.42 .76,.6 .58,.66', 0.008, 0.03); fins(4, 0.18, 0.14, 0.34); exhaust(0.5, 0.5, 0.052); exhaust(0.63, 0.5, 0.052); line('red', 'rear', '.66,.7 .8,.72', 0.02, 0.008, false); put('gloss', foil(0.34, 0.045, 1.3).rotateX(-0.12), 0, 1.555, -1.78);
+      out.lamp = [0.7, 0.83, 2.22]; out.tail = [0.68, 0.98]; out.pipe = [0.565, 0.5];
+    },
     ram() {
       window('-.14,1.29 -.14,1.7 .34,1.69 .86,1.3'); window('-.92,1.29 -.88,1.67 -.24,1.7 -.24,1.29'); doors([-0.95, 0.85, 1.2], [-0.19, 0.56, 1.2], [0.86, 0.54, 1.2], [-1.03, 0.58, 1.18]); handle(-0.02, 1.08); handle(-0.8, 1.08); mirrorAt(0.84, 1.4, 'gloss', 1.04); line('trim', 'side', '-.9,.74 0,.72 .9,.74', 0.012, 0.003); both((s) => { box('trim', 0.14, 0.06, 2.0, s * 0.94, 0.47, 0); for (const a of [-AXLE, AXLE]) put('paint', new THREE.TorusGeometry(ARCH + 0.03, 0.045, 6, 28, Math.PI).rotateY(Math.PI / 2).scale(0.6, 1, 1), s * 0.965, WY, a); });
       // wide mesh grille
@@ -184,9 +221,10 @@ function build(id) {
   return Object.assign(out, { geo: Object.fromEntries(Object.entries(bins).map(([k, l]) => [k, mergeGeometries(l)])) });
 }
 const cache = new Map();
-export const model = (id) => { if (!cache.has(id)) cache.set(id, build(id)); return cache.get(id); };
+export const model = (id) => { if (!cache.has(id)) cache.set(id, isImported(id) ? importedCar(id) : build(id)); return cache.get(id); };
 
 export function wheel(kind) {
+  if (isImported(kind)) return importedWheel(kind);
   const bins = { rubber: [], alloy: [], disc: [], trim: [], rim: [] }, lathe = (l, n = 40) => new THREE.LatheGeometry(l.map(([a, b]) => new THREE.Vector2(a, b)), n).rotateZ(-Math.PI / 2), put = (k, g) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); bins[k].push(g); }; // +y of the profile becomes the outer face (+x)
   put('rubber', lathe([[0.245, -0.125], [0.3, -0.137], [0.33, -0.128], [R, -0.1], [R, -0.045], [R - 0.008, -0.042], [R - 0.008, -0.034], [R, -0.03], [R, 0.03], [R - 0.008, 0.034], [R - 0.008, 0.042], [R, 0.045], [R, 0.1], [0.33, 0.128], [0.3, 0.137], [0.245, 0.125]]));
   put('alloy', lathe([[0.22, -0.12], [0.215, 0.07], [0.24, 0.118]])); put('rim', lathe([[0.238, 0.117], [0.256, 0.129], [0.247, 0.108]])); put('trim', lathe([[0.0, -0.06], [0.21, -0.06]]));

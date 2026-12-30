@@ -1,4 +1,4 @@
-import { touch, setupTouch } from './touch.js';
+import { touch, wheel, setupTouch } from './touch.js';
 import * as THREE from 'three';
 import { TRACKS } from './tracks.js';
 import { buildTrack, Race, DRIVERS } from './sim.js';
@@ -38,7 +38,7 @@ const rain = new Rain(scene), post = new Post(renderer, scene, camera, DRIVERS.l
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); post.resize(w * ratio, h * ratio); }
 addEventListener('resize', resize); resize();
 
-let mode = 'menu', race, camMode = +store.get('camera', 0), time = 0, acc = 0, shake = 0, wrong = 0, msgT = 0, endT = 0, gear = 1, resetCool = 0;
+let mode = 'menu', race, camMode = +store.get('camera', 0) || 0, time = 0, acc = 0, shake = 0, wrong = 0, msgT = 0, endT = 0, gear = 1, resetCool = 0;
 sound.setMuted(store.get('muted', '0') === '1');
 // motion blur: on unless you switched it off, or your computer asks for less motion
 post.motion = store.get('motion', matchMedia('(prefers-reduced-motion: reduce)').matches ? '0' : '1') === '1';
@@ -48,6 +48,7 @@ const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), h: 0, fov: 62, sna
 const prev = [];
 
 // ---------- input ----------
+const VIEWS = ['Near', 'Far', 'Bonnet', 'Bumper', 'High'];
 const keys = new Set(), MAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'hand', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro' };
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
@@ -55,10 +56,10 @@ addEventListener('keydown', (e) => {
   if (screen === 'shop' && /^(Arrow(Left|Right)|Key[AD])$/.test(e.code)) step(/Right|D$/.test(e.code) ? 1 : -1); // hold the key to walk on
   if (screen === 'menu' && !introOn && /^Arrow(Left|Right)$/.test(e.code)) { const i = tabs.indexOf(document.activeElement); tabs[i < 0 ? 0 : (i + (e.code === 'ArrowRight' ? 1 : 3)) % 4].focus(); sound.tick(); }
   if (e.repeat) return;
-  if (e.code === 'KeyC') { camMode = (camMode + 1) % 3; store.set('camera', camMode); cam.snap = true; }
+  if (e.code === 'KeyC') { camMode = (camMode + 1) % VIEWS.length; store.set('camera', camMode); cam.snap = true; pad.view(VIEWS[camMode]); if (mode === 'race') say('Camera: ' + VIEWS[camMode], 'note', 0.9); }
   if (e.code === 'KeyM') mute();
   if (e.code === 'KeyB') { motion(true); if (mode === 'race') say(`Motion blur ${post.motion ? 'on' : 'off'}`, '', 1); }
-  if (e.code === 'Escape' && ['wmap', 'shop', 'tour'].includes(screen)) return toMenu();
+  if (e.code === 'Escape' && ['wmap', 'shop', 'tour', 'credits'].includes(screen)) return toMenu();
   if ((e.code === 'KeyP' || e.code === 'Escape') && (mode === 'race' || mode === 'pause')) pause(mode === 'race');
   if (e.code === 'KeyR' && mode === 'race' && race.phase === 'race' && time > resetCool) { race.reset(); cam.snap = true; resetCool = time + 2; }
   if (e.code === 'Enter' && !['BUTTON', 'INPUT'].includes(e.target.tagName)) { if (mode === 'pause') pause(false); else if (mode === 'results') $('again').click(); }
@@ -67,23 +68,25 @@ addEventListener('keyup', (e) => MAP[e.code] && keys.delete(MAP[e.code]));
 addEventListener('blur', () => { keys.clear(); if (mode === 'race' && !race.player.finish) pause(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race' && !race.player.finish) pause(true); });
 const pad = setupTouch(keys, (code) => dispatchEvent(new KeyboardEvent('keydown', { code })));
-const input = () => ({ steer: keys.has('right') - keys.has('left'), throttle: +(keys.has('up') || touch && !keys.has('down')), brake: +keys.has('down'), hand: keys.has('hand'), nitro: keys.has('nitro') });
+pad.view(VIEWS[camMode]);
+const input = () => ({ steer: wheel.v || keys.has('right') - keys.has('left'), throttle: +(keys.has('up') || touch && !keys.has('down') && (keys.has('nitro') || keys.has('hand'))), // on a phone, drift and nitro keep the gas on, so one thumb is enough
+  brake: +keys.has('down'), hand: keys.has('hand'), nitro: keys.has('nitro') });
 function mute() { sound.setMuted(!sound.muted); store.set('muted', +sound.muted); $('mute').textContent = sound.muted ? 'Sound off' : 'Sound on'; }
 
 // ---------- circuits ----------
 const wait = () => new Promise((f) => { let done = false; const go = () => { if (!done) { done = true; f(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); }); // let the browser show the loading picture first
 let loading = false, introOn = true;
-function light(w) { post.weather(w.night, w.rain); renderer.toneMappingExposure = w.night ? 1.15 : w.rain ? 1.05 : 0.92; }
+function light(w) { post.weather(w.night, w.rain); renderer.toneMappingExposure = w.night ? 1.35 : w.rain ? 1.05 : 0.92; }
 async function loadCity(id, w, quiet = false) {
   if (city === id && w.night === weather.night && w.rain === weather.rain) { weather = w; return; }
   loading = true; $('card').hidden = quiet; $('cardPic').src = photo(id); $('cardName').textContent = TRACKS[id].name; $('cardInfo').textContent = `${TRACKS[id].country}. ${weatherText(w)}.`; await wait();
   const old = world; if (old) scene.remove(old.root); city = id; weather = w; T = buildTrack(TRACKS[id]); world = buildCity(scene, renderer, T, id, w);
-  light(w); rain.mesh.visible = w.rain; fx.wet = w.rain; fx.bright = w.night ? 1 : w.rain ? 1.35 : 2.6; beam.intensity = w.night ? 90 : w.rain ? 18 : 0; renderer.shadowMap.needsUpdate = true;
+  light(w); rain.mesh.visible = w.rain; fx.wet = w.rain; fx.bright = w.night ? 1 : w.rain ? 1.35 : 2.6; beam.intensity = w.night ? 150 : w.rain ? 18 : 0; renderer.shadowMap.needsUpdate = true;
   drawMap(); old?.dispose(); prev.length = 0; loading = false; $('card').hidden = true; last = performance.now(); warm = frames = slow = 0;
 }
 // ---------- screens ----------
 let screen = 'menu', event = { type: 'single', city: 'dubai' };
-function show(id) { screen = id; for (const s of ['signup', 'menu', 'wmap', 'shop', 'tour', 'pause', 'results']) $(s).hidden = s !== id; $('hud').hidden = !(id === null || id === 'pause'); $('purse').hidden = !['menu', 'wmap', 'shop', 'tour', 'results'].includes(id); purse(); const b = id && $(id)?.querySelector('.go:not([disabled])'); if (b) b.focus({ preventScroll: true }); }
+function show(id) { screen = id; for (const s of ['signup', 'menu', 'credits', 'wmap', 'shop', 'tour', 'pause', 'results']) $(s).hidden = s !== id; $('hud').hidden = !(id === null || id === 'pause'); $('purse').hidden = !['menu', 'wmap', 'shop', 'tour', 'results'].includes(id); purse(); const b = id && $(id)?.querySelector('.go:not([disabled])'); if (b) b.focus({ preventScroll: true }); }
 function purse() { if (career.p) $('purse').replaceChildren(el('span', { textContent: career.p.name }), el('b', { textContent: `${career.p.points} points` })); }
 function setCars(playerCar, rivals) { // seven rivals in cars close to yours, then you
   const want = [...DRIVERS.map((d, i) => [d.color, rivals[i].style]), [playerCar.color, playerCar.style]];
@@ -95,13 +98,13 @@ async function go(type, id) { // a new race: new weather and new rivals
   if (loading) return; if (type === 'tour') { if (!career.challenge) career.newChallenge(); id = career.nextCity; } sound.start(); event = { type, city: id }; rivals = pickRivals(career.p.car, DRIVERS.length); mode = 'load'; show('none'); await loadCity(id, drawWeather()); start(); }
 function idle() { newRace(); race.phase = 'race'; race.player.finish = 0.01; mode = 'menu'; cam.snap = true; }
 function toMenu() { if (loading) return; leaveShop(); idle(); if (!career.p) { show('signup'); $('pname').focus(); return; }
-  const c = career.challenge; $('tourline').textContent = c ? `Next: ${TRACKS[career.nextCity].name}, city ${c.stage + 1} of ${CITY.length}` : 'Eight cities, random order'; show('menu'); }
+  const c = career.challenge; $('tourline').textContent = c ? `Next: ${TRACKS[career.nextCity].name}, city ${c.stage + 1} of ${c.order.length}` : 'Ten cities, random order'; show('menu'); }
 function pause(on) { mode = on ? 'pause' : 'race'; if (!on) sound.start(); show(on ? 'pause' : null); if (!on) document.activeElement?.blur?.(); }
 function say(text, cls = '', t = 1.6) { $('msg').textContent = text; $('msg').className = 'on ' + cls; msgT = t; }
 function results() {
   mode = 'results'; const r = race.results().sort((a, b) => a.time - b.time), p = r.findIndex((x) => x.you) + 1, me = r[p - 1], name = TRACKS[city].name, tour = event.type === 'tour';
   const out = career.finish({ city, place: p, best: me.best, challenge: tour }); $('rtitle').textContent = out.done ? 'World tour complete' : p === 1 ? `You won in ${name}` : `You finished ${ord(p)}`;
-  $('rsub').textContent = tour ? (out.done ? 'You raced through all eight cities. A new tour will have a new order.' : out.advanced ? `Next stop is ${TRACKS[career.nextCity].name}. You start there in ${ord(p)} place.` : `Finish in the first ${TOP} to reach the next city. You race ${name} again.`)
+  $('rsub').textContent = tour ? (out.done ? 'You raced through every city. A new tour will have a new order.' : out.advanced ? `Next stop is ${TRACKS[career.nextCity].name}. You start there in ${ord(p)} place.` : `Finish in the first ${TOP} to reach the next city. You race ${name} again.`)
     : p === 1 ? 'Fastest of eight. Your points can buy a quicker car in the shop.' : `${(me.time - r[p - 2].time).toFixed(2)} s behind ${r[p - 2].name}. ${p <= 3 ? 'Drift the tight corners to fill your nitro sooner.' : 'Brake before the red arrows, then accelerate out of the corner.'}`;
   $('rgain').textContent = `+${out.gained} points`; $('rbest').textContent = `Your best lap ${fmt(me.best)}${out.record ? ', a new record' : `, record ${fmt(out.old)}`}`;
   $('again').textContent = tour ? (out.done ? 'New tour' : out.advanced ? `Go to ${TRACKS[career.nextCity].name}` : 'Try again') : 'Race again';
@@ -113,7 +116,7 @@ let picked = 'dubai';
 const outline = (id) => { const t = buildTrack(TRACKS[id]), x0 = Math.min(...t.x), x1 = Math.max(...t.x), z0 = Math.min(...t.z), z1 = Math.max(...t.z), s = Math.min(116 / (x1 - x0), 76 / (z1 - z0)); let d = ''; for (let i = 0; i < t.n; i += 6) d += `${d ? 'L' : 'M'}${(60 + (t.x[i] - (x0 + x1) / 2) * s).toFixed(1)} ${(40 + (t.z[i] - (z0 + z1) / 2) * s).toFixed(1)}`; return { d: d + 'Z', km: (t.L / 1000).toFixed(1) }; };
 const shapes = Object.fromEntries(CITY.map((id) => [id, outline(id)])), NS = 'http://www.w3.org/2000/svg', svg = (tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
 { const m = $('world'); m.setAttribute('viewBox', `0 0 ${MAP_W} ${MAP_H}`); const clip = svg('clipPath', { id: 'edge' }); clip.append(svg('rect', { width: MAP_W, height: MAP_H })); m.append(clip, svg('path', { d: LAND, class: 'land', 'clip-path': 'url(#edge)' }));
-  const LABEL = { paris: [-9, 4, 'end'], cairo: [-9, 12, 'end'], beirut: [8, -5, 'start'], bata: [-9, 4, 'end'] };
+  const LABEL = { tokyo: [-9, 4, 'end'], london: [-9, 0, 'end'], paris: [9, 8, 'start'], melbourne: [-9, 4, 'end'], cairo: [-9, 12, 'end'], beirut: [8, -5, 'start'], bata: [-9, 4, 'end'] };
   for (const id of CITY) { const [x, y] = pin(TRACKS[id].lon, TRACKS[id].lat), g = svg('g', { class: 'pin', 'data-city': id }), [dx, dy, a] = LABEL[id] || [9, 4, 'start']; g.append(svg('circle', { cx: x, cy: y, r: 14, class: 'hit' }), svg('circle', { cx: x, cy: y, r: 5 })); const t = svg('text', { x: x + dx, y: y + dy, 'text-anchor': a }); t.textContent = TRACKS[id].name; g.append(t); g.addEventListener('click', () => choose(id)); m.append(g); }
   $('cards').append(...CITY.map((id) => { const b = el('button', { className: 'pic', onclick: () => choose(id), ondblclick: () => go('single', id) }, el('img', { src: photo(id), alt: '', width: 640, height: 360 }), el('span', { textContent: TRACKS[id].name })); b.dataset.city = id; return b; })); }
 function choose(id) { picked = id; const t = TRACKS[id]; document.querySelectorAll('#cards [data-city]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.city === id)); document.querySelectorAll('.pin').forEach((g) => { g.classList.toggle('on', g.dataset.city === id); if (g.dataset.city === id) g.parentNode.append(g); });
@@ -131,6 +134,7 @@ function openShop() {
 function leaveShop() { if (post.scene === scene) return; post.scene = scene; mood.night.value = +weather.night; mood.rain.value = +weather.rain; light(weather); }
 function step(d) { const i = CARS.findIndex((c) => c.id === look); look = CARS[(i + d + CARS.length) % CARS.length].id; hall.look(look); sound.beep(d > 0 ? 620 : 520, 0.05); shop(); }
 function choosePaint(id) { if (career.owns(look)) career.repaint(look, id); else tried[look] = id; hall.paint(look, id); shop(); }
+$('mcred').onclick = () => show('credits'); $('clist').append(...CARS.filter((c) => c.credit).map((c) => el('p', {}, el('b', { textContent: c.name }), ...c.credit.map((x) => (typeof x === 'string' ? x : el('a', { href: x[1], target: '_blank', rel: 'noopener', textContent: x[0] })))))); // the makers of the 3D models we use
 $('swatches').append(...COLORS.map((k) => { const b = el('button', { onclick: () => choosePaint(k.id), title: k.name, style: `--c:${hex(k.hex)}`, 'aria-label': k.name }); b.dataset.paint = k.id; return b; }));
 $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
 function shop() {
@@ -160,7 +164,7 @@ const setT = (id, v) => { const e = $(id); if (e.textContent !== v) e.textConten
 let hudT = 0;
 function hud(dt) {
   const p = race.player, kmh = Math.abs(p.speed) * 3.6;
-  setT('kmh', String(Math.round(kmh))); setT('gear', p.speed < -0.5 ? 'R' : String(gear)); $('dial').style.setProperty('--v', clamp(kmh / 320, 0, 1)); $('nitro').style.setProperty('--n', p.nitro); $('nitro').classList.toggle('hot', p.boosting);
+  setT('kmh', String(Math.round(kmh))); setT('gear', p.speed < -0.5 ? 'R' : String(gear)); $('dial').style.setProperty('--v', clamp(kmh / 320, 0, 1)); $('nitro').style.setProperty('--n', p.nitro); $('nitro').classList.toggle('hot', p.boosting); if (touch) pad.nitro(p.nitro, p.boosting);
   if ((hudT -= dt) > 0) return; hudT = 0.1;
   const pos = race.place(); setT('pos', String(pos)); setT('posS', ord(pos).slice(-2)); setT('lap', `Lap ${clamp(p.lap, 1, race.laps)} of ${race.laps}`); setT('time', fmt(race.phase === 'count' ? 0 : p.finish || race.time));
   setT('best', p.laps.length ? `Best ${fmt(Math.min(...p.laps))}` : `This lap ${fmt(race.phase === 'count' ? 0 : race.time - p.lapStart)}`);
@@ -182,10 +186,12 @@ function moveCamera(c, dt) {
     const vel = Math.abs(c.speed) > 5 ? Math.atan2(c.vx * Math.sign(c.speed), c.vz * Math.sign(c.speed)) : c.h; let want = c.h + Math.atan2(Math.sin(vel - c.h), Math.cos(vel - c.h)) * 0.55;
     if (cam.snap) cam.h = want; cam.h += Math.atan2(Math.sin(want - cam.h), Math.cos(want - cam.h)) * (1 - Math.exp(-dt * 7));
     const s = Math.sin(cam.h), k = Math.cos(cam.h), sp = clamp(c.speed / 85, 0, 1);
-    if (camMode === 2) { const f = Math.sin(c.h), g = Math.cos(c.h); cam.p.set(c.x + f * 0.9, c.y + 1.12 + eye(), c.z + g * 0.9); cam.l.set(c.x + f * 20, c.y + 0.9 + eye() + c.slope * 18, c.z + g * 20); }
+    if (camMode === 3) { const f = Math.sin(c.h), g = Math.cos(c.h); cam.p.set(c.x + f * 2.45, c.y + 0.62 + eye(), c.z + g * 2.45); cam.l.set(c.x + f * 20, c.y + 0.75 + eye() + c.slope * 18, c.z + g * 20); }
+    else if (camMode === 4) { cam.p.set(c.x - s * 13, c.y + 11 - c.slope * 7, c.z - k * 13); cam.l.set(c.x + s * 9, c.y + c.slope * 9, c.z + k * 9); }
+    else if (camMode === 2) { const f = Math.sin(c.h), g = Math.cos(c.h); cam.p.set(c.x + f * 1.2, c.y + 1.16 + eye() * 1.3, c.z + g * 1.2); cam.l.set(c.x + f * 20, c.y + 0.9 + eye() + c.slope * 18, c.z + g * 20); }
     else { const D = [6.6, 9.6][camMode] + (c.boosting ? 0.9 : 0) - sp * 0.5, H = [2.35, 3.7][camMode]; cam.p.set(c.x - s * D, c.y + H - c.slope * D * 0.6, c.z - k * D); cam.l.set(c.x + s * 7, c.y + 1.15 + c.slope * 7, c.z + k * 7); }
     const intro = race.phase === 'count' ? clamp((race.count - 2.4) / 1.2, 0, 1) : 0; if (intro) { const e = intro * intro * (3 - 2 * intro); cam.p.x += e * 20; cam.p.y += e * 9; cam.p.z += e * 6; }
-    const f = (camMode === 2 ? 72 : 60) + sp * sp * 16 + (c.boosting ? 8 : 0); cam.fov += (f - cam.fov) * (cam.snap ? 1 : 1 - Math.exp(-dt * 5));
+    const f = (camMode === 2 || camMode === 3 ? 72 : 60) + sp * sp * 16 + (c.boosting ? 8 : 0); cam.fov += (f - cam.fov) * (cam.snap ? 1 : 1 - Math.exp(-dt * 5));
   }
   cam.cut = cam.snap; cam.snap = false; shake = Math.max(0, shake - dt * 2.2);
   const q = shake * shake * 0.35 + (mode === 'race' && c.speed > 62 ? 0.008 : 0);

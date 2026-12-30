@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { patch, after } from './patch.js';
 
 export const mood = { night: { value: 1 }, rain: { value: 1 } }; // read by the window, paint and road shaders
-export const HAZE = new THREE.Color().setRGB(0.040, 0.050, 0.092);
+export const HAZE = new THREE.Color().setRGB(0.092, 0.116, 0.196);
 const SKY = `uniform vec2 street; uniform float env, town; varying vec3 d;
   float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-  vec3 sky(vec3 v){ float y=max(v.y,0.); vec3 c=mix(vec3(.019,.024,.056),vec3(.0035,.007,.024),smoothstep(0.,.5,y))+vec3(.020,.025,.036)*exp(-y*9.); // deep Gulf blue
+  vec3 sky(vec3 v){ float y=max(v.y,0.); vec3 c=mix(vec3(.060,.080,.160),vec3(.018,.032,.088),smoothstep(0.,.6,y))+vec3(.040,.050,.070)*exp(-y*9.); // deep Gulf blue
     float a=max(dot(normalize(v.xz+1e-5),street),0.); c+=vec3(.55,.235,.075)*(1.-env*.6)*(.15+.85*town)*(pow(a,12.)*exp(-y*8.)*.75+pow(a,3.)*exp(-y*6.)*.07); // warm glow at the end of the street
-    float k=n(v.xz/(y+.2)*1.8)*.6+n(v.xz/(y+.2)*5.)*.4; return c+vec3(.016,.013,.02)*smoothstep(.5,.85,k)*smoothstep(.02,.2,y); }
+    float k=n(v.xz/(y+.2)*1.8)*.6+n(v.xz/(y+.2)*5.)*.4; return c+vec3(.034,.034,.050)*smoothstep(.5,.85,k)*smoothstep(.02,.2,y); }
   void main(){ vec3 v=normalize(d), c=sky(v);
     if(env<.5){ vec2 s=v.xz/(abs(v.y)+.6)*140.; float st=h(floor(s)); c+=vec3(.5,.55,.7)*step(.9965,st)*(1.-smoothstep(.1,.45,length(fract(s)-.5)))*smoothstep(.12,.4,v.y);
       float az=atan(v.x,v.z), sea=1.-smoothstep(.25,.6,v.z), top=0.; for(int i=0;i<2;i++){ float q=az*(i==0?26.:47.)+float(i)*3.7, id=floor(q); top=max(top,(.018+.085*pow(h(vec2(id,float(i))),2.2))*step(.06,fract(q))*mix(.25,1.,sea)); }
@@ -19,7 +19,7 @@ const SKY = `uniform vec2 street; uniform float env, town; varying vec3 d;
       for(int i=0;i<5;i++){ float fi=float(i), y0=.1+fi*.15, w=.016+.012*h(vec2(fi,sg)); float on=smoothstep(.36,.6,n(vec2(A*1.3+fi*7.+sg*31.,fi))); float g=exp(-pow((B-y0)/w,2.));
         vec3 col=i==0?vec3(1.,.22,.5):i==1?vec3(.1,.75,1.):i==2?vec3(1.,.6,.16):i==3?vec3(.6,.32,1.):vec3(.15,.95,.6); c+=town*col*g*on*2.4*smoothstep(7.,1.5,abs(A)); }
       c+=vec3(1.,.62,.3)*exp(-pow(length(vec2(dot(normalize(v),vec3(f.x,.06,f.y))-1.,0.))*60.,2.))*.7;
-      c+=vec3(1.,.8,.55)*smoothstep(.985,1.,v.y)*1.2; if(v.y<0.) c=mix(c,vec3(.016,.017,.024),smoothstep(0.,-.12,v.y)); }
+      c+=vec3(1.,.8,.55)*smoothstep(.985,1.,v.y)*1.2; if(v.y<0.) c=mix(c,vec3(.044,.046,.060),smoothstep(0.,-.12,v.y)); }
     gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -59,7 +59,7 @@ export function addLampLight(mat, gap, first, scale = 1) {
     s.vertexShader = after(after(s.vertexShader, 'common', 'attribute vec2 road; varying vec2 lpR;'), 'project_vertex', 'lpR=road;');
     s.fragmentShader = after(after(s.fragmentShader, 'common', 'varying vec2 lpR;'), 'emissivemap_fragment', `{
       float q=mod(lpR.x-${f(first)}+${f(gap / 2)},${f(gap)})-${f(gap / 2)}; vec2 o=vec2(lpR.y-9.3,lpR.y+9.3); vec2 e=74./(q*q+o*o+74.); e*=e; // two rows, lamps 8.6 m up
-      totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.74,.46)*(e.x+e.y)*.62+vec3(.05,.04,.045))*${f(scale)}; }`);
+      totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.74,.46)*(e.x+e.y)*.86+vec3(.085,.080,.095))*${f(scale)}; }`);
   });
 }
 

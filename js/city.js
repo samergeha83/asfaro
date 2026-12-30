@@ -25,9 +25,9 @@ export function buildCity(scene, renderer, T, id, { night: isNight = true, rain 
   const C = THEMES[id], night = +isNight, rnd = rngFrom(77), root = new THREE.Group(), dusty = C.dusty ?? 1, n = T.n; clearDetail(); mood.night.value = night; mood.rain.value = +rain;
   stone ||= asphaltNoise(); plaster ||= wallNoise();
   const day = { ...C.day, cover: rain ? 1 : C.day.cover ?? 0.35 }, sky = isNight ? makeSky(false, C.town ?? 1) : makeDaySky(day, false);
-  root.add(sky); scene.fog = isNight ? new THREE.FogExp2(HAZE, 0.00165 * (rain ? 1 : 0.75)) : new THREE.FogExp2(new THREE.Color(rain ? 0x98a1a9 : day.haze), rain ? 0.0016 : C.day.fog ?? 0.0007);
+  root.add(sky); scene.fog = isNight ? new THREE.FogExp2(HAZE, 0.00115 * (rain ? 1 : 0.75)) : new THREE.FogExp2(new THREE.Color(rain ? 0x98a1a9 : day.haze), rain ? 0.0016 : C.day.fog ?? 0.0007);
   scene.environment = makeEnvironment(renderer, isNight ? makeSky(true, C.town ?? 1) : makeDaySky(day, true)); scene.environmentIntensity = isNight ? 1.5 : 1;
-  if (isNight) { const moon = new THREE.DirectionalLight(0x8fa8e0, C.town === 0 ? 0.5 : 0.22); moon.position.set(-0.4, 0.8, 0.5); root.add(moon); }
+  if (isNight) { const moon = new THREE.DirectionalLight(0xa9bdf0, 1.25), fill = new THREE.HemisphereLight(0x9fb2e6, 0x6b5a4a, 0.75); moon.position.set(-0.4, 0.8, 0.5); root.add(moon, fill); } // a clear, bright night: you can read the road, the cars and the houses without the lamps
   else if (!rain) { // the sun's shadows are drawn once when the city is built and then only looked up, so they cost almost nothing while you drive
     const sun = new THREE.DirectionalLight(day.sun, 3.4), q = new THREE.Vector3(...day.dir).normalize(), x0 = Math.min(...T.x), x1 = Math.max(...T.x), z0 = Math.min(...T.z), z1 = Math.max(...T.z), c = sun.shadow.camera;
     sun.target.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); sun.position.copy(sun.target.position).addScaledVector(q, 900); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; const r = Math.hypot(x1 - x0, z1 - z0) / 2 + 40; c.left = c.bottom = -r; c.right = c.top = r; c.near = 10; c.far = 2200; root.add(sun, sun.target);
@@ -62,7 +62,8 @@ export function buildCity(scene, renderer, T, id, { night: isNight = true, rain 
   // ---------- road ----------
   const strip = (o1, o2, y1, y2, mat, vScale = 12, from = 0, to = n) => {
     const pos = [], uv = [], hgt = [], road = [], idx = [];
-    for (let k = from; k <= to; k++) { const i = T.at(k); for (const [o, y, u] of [[o1, y1, 0], [o2, y2, 1]]) { pos.push(T.x[i] - T.tz[i] * o, T.y[i] + y, T.z[i] + T.tx[i] * o); uv.push(u, (k * T.ds) / vScale); hgt.push(Math.max(0, y)); road.push(k * T.ds, o); } }
+    for (let k = from; k <= to; k++) { const i = T.at(k), over = C.deck && T.z[i] > 66 && T.z[i] < 252; for (let [o, y, u] of [[o1, y1, 0], [o2, y2, 1]]) { if (over && Math.abs(o) > T.lim + 4) o = Math.sign(o) * (T.lim + 4); // a bridge deck is narrow
+      pos.push(T.x[i] - T.tz[i] * o, T.y[i] + y, T.z[i] + T.tx[i] * o); uv.push(u, (k * T.ds) / vScale); hgt.push(Math.max(0, y)); road.push(k * T.ds, o); } }
     for (let k = 0; k < to - from; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('road', new THREE.Float32BufferAttribute(road, 2)); g.setAttribute('hgt', new THREE.Float32BufferAttribute(hgt, 1)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); if (y1 < 0.5 && y2 < 0.5) m.layers.set(1); m.receiveShadow = true; root.add(m); return m;
@@ -188,7 +189,7 @@ export function buildCity(scene, renderer, T, id, { night: isNight = true, rain 
   for (let i = 0; i < n; i += 5) for (const s of [-1, 1]) {
     const [x, y, z] = side(i, s * (LIM + 3.2)), de = wild(x, z);
     if (signAt.has(s * i)) continue;
-    if (z > 10 && Math.abs(x - grandX) < 62) continue; const k = C.streetTree?.(de, i, s); if (k) (plants[k[0]] ||= []).push([x, y - 0.4, z, rnd() * 6.3, k[1] * (0.85 + rnd() * 0.4)]);
+    if ((z > 10 && Math.abs(x - grandX) < 62) || (C.deck && z > 40 && z < 262)) continue; const k = C.streetTree?.(de, i, s); if (k) (plants[k[0]] ||= []).push([x, y - 0.4, z, rnd() * 6.3, k[1] * (0.85 + rnd() * 0.4)]);
   }
   for (let i = 3; i < n; i += 12) for (const s of [-1, 1]) { const [x, y, z] = side(i, s * (LIM + 1.3)), [hx, hy, hz] = side(i, s * (LIM - 1)); lamps.push([x, y - 0.3, z, T.h[i] + (s < 0 ? Math.PI : 0), 1]); glows.push([hx, hy + 8.5, hz, 0xffb469, 3.0]); heads.push({ x: hx, y: hy + 8.5, z: hz }); }
   if (C.bulbs !== false) { // strings of bulbs from lamp post to lamp post, across the street and back

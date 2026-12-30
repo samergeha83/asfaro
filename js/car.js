@@ -27,7 +27,7 @@ const flameMaterial = () => new THREE.ShaderMaterial({ transparent: true, depthW
     gl_FragColor=vec4((vec3(1.,.97,.92)*core*5.*beat*(1.-a*.85)+rim*edge*2.4)*(1.-smoothstep(.7,1.,a))*smoothstep(0.,.25,k),1.); }` });
 const flameGeo = () => mergeGeometries([0, Math.PI / 2].map((r) => new THREE.PlaneGeometry(0.34, 1.5, 6, 12).translate(0, 0.75, 0).rotateX(-Math.PI / 2).rotateZ(r))); // two crossed sheets, tip pointing back
 
-export function makeCarMesh(color, variant = 'city') {
+export function makeCarMesh(color, variant = 'corolla') {
   if (!shared.glass) Object.assign(shared, {
     glass: pbr('glass', { color: 0x141c22, side: THREE.DoubleSide }), gloss: pbr('trim', { color: 0x0b0c0e, roughness: 0.2, side: THREE.DoubleSide }), soft: pbr('cloth', { color: 0x1d1f21 }), dark: pbr('alloy', { color: 0x26282b, metalness: 0.8, roughness: 0.34, side: THREE.DoubleSide }), lens: pbr('glass', { color: 0x1a1e22, roughness: 0.08 }), clear: pbr('glass', { color: 0xb9c2c8, roughness: 0.1, metalness: 0.4 }), red: pbr('glass', { color: 0x3a0508, roughness: 0.1 }), amber: pbr('lamp', { color: 0xe07a10 }), trim: pbr('trim', { color: 0x0c0d0f, side: THREE.DoubleSide }), carbon: pbr('carbon', { color: 0x17191c }), leather: pbr('leather', { color: 0x2a2523 }), chrome: pbr('chrome', { color: 0xdfe3e6 }),
     stripe: carPaint({ color: 0xf3f1ea, metalness: 0.1 }), drl: pbr('lamp', { color: 0xffffff, emissive: 0xf2f7ff, emissiveIntensity: 3.2 }), head: pbr('lamp', { color: 0xffffff, emissive: 0xfff6e4, emissiveIntensity: 7 }), reverse: pbr('lamp', { color: 0xe8e8e8 }), reflector: pbr('lamp', { color: 0x8c0a10 }),
@@ -37,14 +37,14 @@ export function makeCarMesh(color, variant = 'city') {
   for (const [k, geo] of Object.entries(M.geo)) { const m = new THREE.Mesh(geo, k === 'paint' ? paint : k === 'tail' ? tail : shared[k]); m.name = k; body.add(m); }
   const W = (shared.wheels[M.wheel[0]] ||= wheel(M.wheel[0])), wheels = [];
   for (const [x, z] of [[-1, AXLE], [1, AXLE], [-1, -AXLE], [1, -AXLE]]) {
-    const piv = new THREE.Group(), spin = new THREE.Group(); piv.position.set(x * M.track, R * M.r, z); piv.scale.setScalar(M.r); piv.add(spin); g.add(piv); spin.scale.x = 1; const face = new THREE.Group(); if (x < 0) face.rotation.y = Math.PI; spin.add(face);
+    const piv = new THREE.Group(), spin = new THREE.Group(); const r = z > 0 ? M.rf ?? M.r : M.r; piv.position.set(x * M.track, R * r, z); piv.scale.setScalar(r); piv.add(spin); g.add(piv); spin.scale.x = 1; const face = new THREE.Group(); if (x < 0) face.rotation.y = Math.PI; spin.add(face);
     for (const [k, geo] of Object.entries(W)) { const m = new THREE.Mesh(geo, shared[k === 'alloy' ? M.wheel[1] : k === 'rim' ? (M.wheel[1] === 'dark' && M.wheel[0] !== 'star' ? 'dark' : 'chrome') : k]); face.add(m); }
     const cal = new THREE.Mesh(shared.cal ||= new THREE.TorusGeometry(0.155, 0.032, 8, 12, 1.1).rotateY(Math.PI / 2), shared[M.caliper]); cal.position.x = x * 0.02; cal.rotation.x = z > 0 ? 2.6 : -0.6; piv.add(cal);
     wheels.push({ piv, spin, front: z > 0 });
   }
   const shade = new THREE.Mesh(shared.quad ||= new THREE.PlaneGeometry(5, 7.6).rotateX(-Math.PI / 2), shadowMaterial(color)); shade.position.y = 0.03; shade.layers.set(1); shade.renderOrder = 1; g.add(shade);
-  const flames = [-0.36, 0.36].map((x) => { const f = new THREE.Mesh(shared.flame ||= flameGeo(), flameMaterial()); f.position.set(Math.sign(x) * M.pipe[0], M.pipe[1], -2.35); f.visible = false; body.add(f); return f; });
-  const halo = glowMaterial(); body.add(glowPoints([-1, 1].flatMap((s) => [[s * M.lamp[0], M.lamp[1], M.lamp[2] + 0.06, 0xfff0d8, 1.15, 0, 0, 1], [s * M.tail[0], M.tail[1], -2.36, 0xff0a10, 0.62, 0, 0, -1]]), halo));
+  const flames = [-0.36, 0.36].map((x) => { const f = new THREE.Mesh(shared.flame ||= flameGeo(), flameMaterial()); f.position.set(Math.sign(x) * M.pipe[0], M.pipe[1], (M.back ?? -2.27) - 0.08); f.visible = false; body.add(f); return f; });
+  const halo = glowMaterial(); body.add(glowPoints([-1, 1].flatMap((s) => [[s * M.lamp[0], M.lamp[1], M.lamp[2] + 0.06, 0xfff0d8, 1.15, 0, 0, 1], [s * M.tail[0], M.tail[1], (M.back ?? -2.27) - 0.09, 0xff0a10, 0.62, 0, 0, -1]]), halo));
   g.userData = { paint, halo, body, wheels, tail, flames, roll: 0, pitch: 0, last: 0, r: R * M.r, shade };
   return g;
 }

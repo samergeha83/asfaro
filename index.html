@@ -5,7 +5,11 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="./manifest.json"><link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Asfaro"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#120b10">
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js')</script>
+<script>if('serviceWorker' in navigator){ // a new version takes over by itself, but never during a race
+  let had=!!navigator.serviceWorker.controller,due=false;const reg=navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}),look=()=>reg.then((r)=>r.update()).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)due=true;had=true});
+  setInterval(()=>{if(due&&!window.game?.racing){due=false;location.reload()}},500);
+  addEventListener('visibilitychange',()=>{if(!document.hidden)look()});addEventListener('pageshow',look);setInterval(look,600000)}</script>
 <link rel="stylesheet" href="./fonts/fonts.css">
 <style>
 /* Hallmark · redesign: intro and main menu · scope: app screen · genre: playful · theme: brand (Asfaro) · signature: the name lands on the speeding car, on the beat of the sound */

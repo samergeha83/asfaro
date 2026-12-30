@@ -21,7 +21,7 @@ export class Effects {
     for (let i = 0; i < N; i++) this.p.push({ l: 0 });
     const M = this.M = 900; this.mk = 0; this.mg = new THREE.BufferGeometry(); this.mp = new Float32Array(M * 18); this.mg.setAttribute('position', new THREE.BufferAttribute(this.mp, 3));
     this.marks = new THREE.Mesh(this.mg, new THREE.MeshBasicMaterial({ color: 0x0c0b0c, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })); this.marks.frustumCulled = false; this.marks.layers.set(1); scene.add(this.marks);
-    this.trail = new Map(); this.wet = true; this.bright = 1; this.rate = matchMedia('(pointer: coarse)').matches ? 0.6 : 1; // bright: smoke is lit by the day
+    this.trail = new Map(); this.wet = true; this.bright = 1; this.rate = 1; // bright: smoke is lit by the day
   }
   add(x, y, z, vx, vy, vz, life, size, grow, r, g, b, a, grav = 0) { const q = r > 1 ? 1 : this.bright; Object.assign(this.p[this.k++ % this.N], { x, y, z, vx, vy, vz, l: life, L: life, size, grow, r: r * q, g: g * q, b: b * q, a, grav, film: -1 }); }
   puff(film, x, y, z, vx, vy, vz, life, size, grow, r, g, b, a) { const q = this.bright === 1 ? 1.9 : 1; /* street lamps light it at night */ this.add(x, y, z, vx, vy, vz, life, size, grow, r * q, g * q, b * q, a); Object.assign(this.p[(this.k - 1) % this.N], { film, flip: Math.random() < 0.5 ? 1 : 0 }); }

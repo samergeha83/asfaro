@@ -28,7 +28,7 @@ const career = new Career(store, CITY);
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
-let ratio = Math.min(devicePixelRatio || 1, touch ? 1.1 : 1.5);
+let ratio = Math.min(devicePixelRatio || 1, 1.5);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.3, 5000);
 renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; // sun shadows are drawn once per city
 let T, world, city = null, weather, meshes = [];
@@ -239,4 +239,4 @@ function frame() {
 }
 renderer.setAnimationLoop(frame);
 loadCity(career.p && career.nextCity || CITY[(Math.random() * CITY.length) | 0], drawWeather(), true).then(async () => { toMenu(); window.game.ready = true; await playIntro($('intro'), sound, () => { introOn = false; if (screen === 'signup') $('pname').focus(); }); });
-window.game = { career, get hall() { return hall; }, get look() { return look; }, finishTest: () => results(), loadCity, start, go, newRace, get cars() { return meshes; }, get city() { return city; }, get weather() { return weather; }, set event(e) { event = e; }, set mode(m) { mode = m; }, show,  post, rain, wet, shine, fx, setPx, beam, get world() { return world; }, get T() { return T; }, detail, removeDetail, get race() { return race; }, get mode() { return mode; }, renderer, scene, camera, cam };
+window.game = { career, get racing() { return !['menu', 'results'].includes(mode); }, get hall() { return hall; }, get look() { return look; }, finishTest: () => results(), loadCity, start, go, newRace, get cars() { return meshes; }, get city() { return city; }, get weather() { return weather; }, set event(e) { event = e; }, set mode(m) { mode = m; }, show,  post, rain, wet, shine, fx, setPx, beam, get world() { return world; }, get T() { return T; }, detail, removeDetail, get race() { return race; }, get mode() { return mode; }, renderer, scene, camera, cam };

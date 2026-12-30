@@ -23,7 +23,7 @@ export const CARS = [
 ].map((c) => ({ ...c, color: colorHex(c.paint) })); // paint = the colour it has until you choose another
 export const carById = (id) => CARS.find((c) => c.id === id) || CARS[0];
 export const START_POINTS = 100;
-export const PLACE_POINTS = [50, 35, 20, 10, 10, 10, 5, 5]; // first to eighth
+export const PLACE_POINTS = [100, 75, 50, 30, 30, 30, 25, 25]; // first to eighth
 // Rivals drive cars close to yours, so a better car helps you win but the race stays a race.
 export function pickRivals(id, n, rng = Math.random) {
   const i = CARS.findIndex((c) => c.id === id); return Array.from({ length: n }, (_, k) => CARS[Math.max(0, Math.min(CARS.length - 1, i - 2 + (k + ((rng() * 2) | 0)) % 4))]);

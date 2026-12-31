@@ -8,6 +8,7 @@
 <script>if('serviceWorker' in navigator){ // a new version takes over by itself, but never during a race
   let had=!!navigator.serviceWorker.controller,due=false;const reg=navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}),look=()=>reg.then((r)=>r.update()).catch(()=>{});
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)due=true;had=true});
+  reg.then((r)=>{const note=()=>{const w=r.installing;if(!w||!had||document.getElementById('fresh'))return;const n=document.createElement('div');n.id='fresh';n.setAttribute('role','status');n.textContent='Loading the new version…';n.style.cssText='position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:99;padding:8px 16px;background:var(--ink);color:var(--cream);font-size:17px;pointer-events:none';const put=()=>{if(!window.game?.racing)document.body.append(n)};document.body?put():addEventListener('DOMContentLoaded',put);w.addEventListener('statechange',()=>{if(w.state==='activated'||w.state==='redundant')n.remove()})};r.addEventListener('updatefound',note);note()}).catch(()=>{});
   setInterval(()=>{if(due&&!window.game?.racing){due=false;location.reload()}},500);
   addEventListener('visibilitychange',()=>{if(!document.hidden)look()});addEventListener('pageshow',look);setInterval(look,600000)}</script>
 <link rel="stylesheet" href="./fonts/fonts.css">

@@ -1,9 +1,10 @@
 // The garage: every car in the shop, its points and how it drives. Names and points are our list; the shapes are our own.
 // spec: accel m/s2, vmax m/s, brake m/s2, lat = cornering grip m/s2, grip = how quickly a slide stops
 const spec = (accel, vmax, lat, brake = 30, grip = 8) => ({ accel, vmax, brake, lat, grip });
-// The five basic colours. Every car can have any of them, free of charge.
+// The ten colours. Every car can have any of them, free of charge.
 export const COLORS = [
   { id: 'white', name: 'White', hex: 0xe9e6df }, { id: 'black', name: 'Black', hex: 0x101114 }, { id: 'red', name: 'Red', hex: 0xd40f1c }, { id: 'blue', name: 'Blue', hex: 0x1d55b8 }, { id: 'yellow', name: 'Yellow', hex: 0xf2b705 },
+  { id: 'silver', name: 'Silver', hex: 0x8f979f }, { id: 'orange', name: 'Orange', hex: 0xf05a0a }, { id: 'green', name: 'Green', hex: 0x0f7a3c }, { id: 'turquoise', name: 'Turquoise', hex: 0x0c9aa6 }, { id: 'purple', name: 'Purple', hex: 0x5e2ba6 },
 ];
 export const colorHex = (id) => (COLORS.find((c) => c.id === id) || COLORS[0]).hex;
 export const CARS = [

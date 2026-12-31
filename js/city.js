@@ -214,8 +214,8 @@ export function buildCity(scene, renderer, T, id, { night: isNight = true, rain 
   // gantries
   const sign = (i, text, bg, fg) => { const [x, y, z] = side(i, 0), grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = T.h[i];
     const t = canvasTex(1024, 128, (k) => { k.fillStyle = bg; k.fillRect(0, 0, 1024, 128); k.fillStyle = fg; k.font = 'italic 900 92px "Saira Condensed", Impact, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(text, 512, 70); }, false);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(24, 3, 0.6), [0, 1, 2, 3].map(() => mats.steel).concat([pbr('sign', { emissive: 0xffffff, emissiveIntensity: isNight ? 0.85 : 0.3, emissiveMap: t, map: t }), pbr('sign', { emissive: 0xffffff, emissiveIntensity: isNight ? 0.85 : 0.3, emissiveMap: t, map: t })])); b.position.y = 8.2; grp.add(b);
-    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.7, 9.6, 0.7), mats.steel); p.position.set(s * 11.8, 4.6, 0); grp.add(p); } root.add(grp); };
+    const b = new THREE.Mesh(new THREE.BoxGeometry(2 * T.lim + 1.6, 3, 0.6), [0, 1, 2, 3].map(() => mats.steel).concat([pbr('sign', { emissive: 0xffffff, emissiveIntensity: isNight ? 0.85 : 0.3, emissiveMap: t, map: t }), pbr('sign', { emissive: 0xffffff, emissiveIntensity: isNight ? 0.85 : 0.3, emissiveMap: t, map: t })])); b.position.y = 8.2; grp.add(b);
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.7, 9.6, 0.7), mats.steel); p.position.set(s * (T.lim + 0.6), 4.6, 0); grp.add(p); } root.add(grp); };
   C.gantries.forEach(([t, bg, fg], i) => sign(i ? T.at(Math.round(n * (i === 1 ? 0.36 : 0.72))) : 1, t, bg, fg));
 
   let lights = null; if (isNight) { root.add(glowPoints(glows, glow), lampCones(heads)); lights = new SignLights(root, signs); }

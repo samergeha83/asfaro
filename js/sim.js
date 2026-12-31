@@ -201,7 +201,7 @@ export class Race {
     const ai = DRIVERS.map((d, i) => {
       const c = makeCar(d.name, d.color, rivals[i]?.spec);
       c.ai = true; c.off = 0; c.band = 1;
-      c.skill = this.diff.skill + (3 - i) * this.diff.spread * 0.8 + (rng() - 0.5) * 0.012;
+      c.skill = (track.def.ease ?? 1) * this.diff.skill + (3 - i) * this.diff.spread * 0.8 + (rng() - 0.5) * 0.012;
       c.bias = (rng() - 0.5) * 2.2; c.nitro = rng() * 0.4;
       return c;
     });

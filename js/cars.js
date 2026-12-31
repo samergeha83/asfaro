@@ -7,7 +7,7 @@ export const COLORS = [
 ];
 export const colorHex = (id) => (COLORS.find((c) => c.id === id) || COLORS[0]).hex;
 export const CARS = [
-  { id: 'starter', name: 'Toyota Corolla', points: 0, paint: 'blue', style: 'corolla', spec: spec(12.2, 69, 22.9), text: 'Your first car, a modern sedan. Honest, light and a little slow.', credit: ['3D model: ', ['Toyota Corolla 2020', 'https://sketchfab.com/3d-models/6d7d34ee42734d1ab28a6b1f1c5fc4fc'], ' by ItsDiyor on Sketchfab, licence ', ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'], '. We simplified it and removed the textures and the interior.'] },
+  { id: 'starter', name: 'Toyota Corolla', points: 200, paint: 'blue', style: 'corolla', spec: spec(12.2, 69, 22.9), text: 'Your first car, a modern sedan. Honest, light and a little slow.', credit: ['3D model: ', ['Toyota Corolla 2020', 'https://sketchfab.com/3d-models/6d7d34ee42734d1ab28a6b1f1c5fc4fc'], ' by ItsDiyor on Sketchfab, licence ', ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'], '. We simplified it and removed the textures and the interior.'] },
   { id: 'jeep', name: 'Jeep', points: 500, paint: 'yellow', style: 'jeep', spec: spec(12.6, 69.5, 23.2, 30, 8.4), text: 'Tall and tough. Steady when you slide.', credit: ['3D model: ', ['Jeep Wrangler 3D model', 'https://sketchfab.com/3d-models/531f120594d946be8cd9d87b5095f856'], ' by Suyog modak on Sketchfab, licence ', ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'], '. We simplified it and removed the textures and the interior.'] },
   { id: 'prado', name: 'Toyota Prado', points: 800, paint: 'blue', style: 'prado', spec: spec(12.9, 71.5, 23.4, 31, 8.4), text: 'Heavy but sure-footed.', credit: ['3D model: ', ['Tayota Prado 2010 3d model', 'https://sketchfab.com/3d-models/acca60013e8b4adaaa0823389525b5b2'], ' by Betier Models on Sketchfab, licence ', ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'], '. We simplified it and removed the textures and the interior.'] },
   { id: 'bmw', name: 'BMW', points: 800, paint: 'yellow', style: 'bmw', spec: spec(13.4, 72.5, 24.4, 32), text: 'Sharp in the corners.', credit: ['3D model: ', ['BMW M2', 'https://sketchfab.com/3d-models/394feedd0a0742c595917c7b0f6edcad'], ' by Manuel Contento on Sketchfab, licence ', ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'], '. We simplified it and removed the textures and the interior.'] },
@@ -22,7 +22,8 @@ export const CARS = [
   { id: 'svr', name: 'Range Rover SVR', points: 5000, paint: 'blue', style: 'svr', spec: spec(17.6, 85.5, 27.8, 37, 8.8), text: 'The most expensive car here. Pulls harder than anything else.', credit: ['3D model: ', ['Range Rover Sport 2018', 'https://sketchfab.com/3d-models/d1fe581b3baf4af89275e9aa9a1392e2'], ' by diw3d on Sketchfab, licence ', ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'], '. We simplified it and removed the textures and the interior.'] },
 ].map((c) => ({ ...c, color: colorHex(c.paint) })); // paint = the colour it has until you choose another
 export const carById = (id) => CARS.find((c) => c.id === id) || CARS[0];
-export const START_POINTS = 100;
+export const START_POINTS = 100; // and a Toyota Corolla, which costs 200 only if you sold yours
+export const SELL = 0.5; // you get half of the price back
 export const PLACE_POINTS = [100, 75, 50, 30, 30, 30, 25, 25]; // first to eighth
 // Rivals drive cars close to yours, so a better car helps you win but the race stays a race.
 export function pickRivals(id, n, rng = Math.random) {
